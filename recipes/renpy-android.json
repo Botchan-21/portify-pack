@@ -1,0 +1,38 @@
+{
+  "schema_version": "1.0",
+  "game_id": "renpy-generic",
+  "game_title": "Ren'Py Visual Novel (Android Decoupled Shell)",
+  "source_platform": "windows-x64",
+  "target_platform": "android-arm64",
+  "selected_path": "engine-runtime-swap",
+  "shell": {
+    "package_name": "id.portify.renpygame",
+    "shell_type": "renpy-decoupled",
+    "min_shell_version": "1.0.0",
+    "game_abi_version": null,
+    "requires_native_recomp_so": false
+  },
+  "input": {
+    "label": "Select your original Ren'Py game folder (containing game/*.rpa or game/*.rpyc) or archive (.zip, .rar)",
+    "accepted_formats": ["zip", "rar", "folder", "rpa"],
+    "auto_strip_root_folder": true,
+    "case_insensitive_match": true,
+    "must_exist": [],
+    "any_of": ["game/*.rpa", "game/*.rpy", "game/*.rpyc", "*.rpa"],
+    "exclude_globs": ["*.exe", "*.dll", "lib/windows-*/**", "lib/py3-windows-*/**", "lib/py2-windows-*/**"]
+  },
+  "steps": [
+    { "op": "reject_drm" },
+    { "op": "validate_files" },
+    { "op": "normalize_paths", "fix_backslash": true, "lowercase_paths": false, "strip_crlf_ext": [".ini", ".cfg", ".rpy"] },
+    { "op": "downscale_png", "max_texture_dim": 2048 },
+    { "op": "emit_manifest", "target_profile": "tier-4gb-mid" },
+    { "op": "pack_zip", "output_name": "renpy-portify-pack.zip" }
+  ],
+  "output": {
+    "pack_filename": "renpy-portify-pack.zip",
+    "format": "zip",
+    "target_profile": "tier-4gb-mid",
+    "import_hint": "Import renpy-portify-pack.zip into your Ren'Py 8.x Android shell via SAF."
+  }
+}

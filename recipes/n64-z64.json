@@ -13,7 +13,7 @@
     "requires_native_recomp_so": false
   },
   "input": {
-    "label": "Select your legally dumped N64 ROM (.z64, .v64, .n64) or archive (.zip, .rar)",
+    "label": "Select your legally dumped N64 ROM (.z64, .v64, .n64) or archive (.zip, .rar) + optional .bps/.ips patch",
     "accepted_formats": ["z64", "v64", "n64", "zip", "rar"],
     "auto_strip_root_folder": true,
     "case_insensitive_match": true,
@@ -24,6 +24,7 @@
   "steps": [
     { "op": "validate_files" },
     { "op": "byteswap_n64" },
+    { "op": "apply_clean_patch" },
     { "op": "emit_manifest", "target_profile": "tier-4gb-mid" },
     { "op": "pack_zip", "output_name": "n64-z64-portify-pack.zip" }
   ],

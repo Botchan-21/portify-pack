@@ -1,0 +1,37 @@
+{
+  "schema_version": "1.0",
+  "game_id": "retro-rom-patch",
+  "game_title": "8/16/32-Bit Console ROM + Clean-Room .BPS/.IPS Patch Builder",
+  "source_platform": "snes",
+  "target_platform": "android-arm64",
+  "selected_path": "embedded-emulator",
+  "shell": {
+    "package_name": "id.portify.retroport",
+    "shell_type": "embedded-emulator-sdl3",
+    "min_shell_version": "1.0.0",
+    "game_abi_version": null,
+    "requires_native_recomp_so": false
+  },
+  "input": {
+    "label": "Select your legally dumped ROM (.nes, .sfc, .smc, .gba, .nds, .md, .gen, .z64) + optional .bps/.ips patch in Advanced Options",
+    "accepted_formats": ["nes", "sfc", "smc", "gba", "nds", "md", "gen", "z64", "v64", "n64", "zip", "rar"],
+    "auto_strip_root_folder": true,
+    "case_insensitive_match": true,
+    "must_exist": [],
+    "any_of": ["*.nes", "*.sfc", "*.smc", "*.gba", "*.nds", "*.md", "*.gen", "*.z64", "*.v64", "*.n64"],
+    "exclude_globs": ["*.txt", "*.nfo"]
+  },
+  "steps": [
+    { "op": "validate_files" },
+    { "op": "byteswap_n64" },
+    { "op": "apply_clean_patch" },
+    { "op": "emit_manifest", "target_profile": "tier-4gb-mid" },
+    { "op": "pack_zip", "output_name": "retro-patched-portify-pack.zip" }
+  ],
+  "output": {
+    "pack_filename": "retro-patched-portify-pack.zip",
+    "format": "zip",
+    "target_profile": "tier-4gb-mid",
+    "import_hint": "Import retro-patched-portify-pack.zip into your console port/emulator shell via SAF."
+  }
+}

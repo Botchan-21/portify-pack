@@ -1,18 +1,20 @@
 /**
- * portify-pack Browser PWA Application Controller (v1.0.0)
+ * portify-pack Browser PWA Application Controller (v2.0.0)
  *
- * Connects the 2-step mobile UI (`recipegame.json` + Original Copy) to the zero-upload
- * client-side ZIP/RAR/Folder readers and `matchAndConvert()` engine.
+ * Connects the mobile-first UI to the dedicated Web Worker streaming converter (`pack.worker.mjs`),
+ * enforces `recipegame.json` schema validation & `?recipe=` HTTPS origin confirmation,
+ * and manages PWA installation + offline Service Worker updates.
  */
 
-import { readZipEntries } from "./core/zip-codec.mjs";
-import { isRarMagic, readRarEntries } from "./core/rar-loader.mjs";
-import { matchAndConvert } from "./core/matcher.mjs";
+import { validateRecipeContract } from "./core/recipe-validator.mjs";
 
 const state = {
   recipe: null,
-  sourceFiles: [], // File[]
+  sourceFiles: [],
+  patchFile: null,
   downloadUrl: null,
+  worker: null,
+  deferredInstallPrompt: null,
 };
 
 const $ = (id) => document.getElementById(id);
@@ -28,10 +30,24 @@ function setProgress(pct, msg) {
 }
 
 function syncConvertButton() {
-  $("btn-convert").disabled = !(state.recipe && state.sourceFiles.length > 0);
+  const busy = Boolean(state.worker);
+  $("btn-convert").disabled = busy || !(state.recipe && state.sourceFiles.length > 0);
+  $("btn-cancel").classList.toggle("hidden", !busy);
 }
 
-function renderRecipe(recipe) {
+function renderRecipe(recipe, sourceNote = "") {
+  const check = validateRecipeContract(recipe);
+  if (!check.ok) {
+    const badge = $("recipe-badge");
+    badge.className = "badge err";
+    badge.textContent = "Invalid Recipe";
+    $("recipe-summary").classList.remove("hidden");
+    $("recipe-summary").innerHTML = `<strong>Recipe schema validation failed:</strong><ul>${check.errors.map((e) => `<li>${esc(e)}</li>`).join("")}</ul>`;
+    state.recipe = null;
+    syncConvertButton();
+    return;
+  }
+
   state.recipe = recipe;
   const badge = $("recipe-badge");
   badge.className = "badge ok";
@@ -42,7 +58,7 @@ function renderRecipe(recipe) {
   const must = (recipe.input?.must_exist || []).join(", ") || "none";
   const anyOf = (recipe.input?.any_of || []).join(", ") || "any";
   summary.innerHTML = `
-    <div><strong>${esc(recipe.game_title || recipe.game_id)}</strong> (<code>${esc(recipe.shell?.shell_type || "custom")}</code> → <code>${esc(recipe.target_platform)}</code>)</div>
+    <div><strong>${esc(recipe.game_title || recipe.game_id)}</strong> (<code>${esc(recipe.shell?.shell_type || "custom")}</code> → <code>${esc(recipe.target_platform || "android-arm64")}</code>)${sourceNote ? ` <span class="badge ok">${esc(sourceNote)}</span>` : ""}</div>
     <div class="muted" style="margin-top:4px;">
       Accepted: <code>${esc((recipe.input?.accepted_formats || []).join(", "))}</code> •
       Required: <code>${esc(must)}</code> • Match any: <code>${esc(anyOf)}</code>
@@ -62,31 +78,63 @@ function renderRecipe(recipe) {
 async function loadRecipeFromFile(file) {
   try {
     const parsed = JSON.parse(await file.text());
-    if (!parsed.game_id || !Array.isArray(parsed.steps)) {
-      throw new Error("Missing game_id or steps[] in recipegame.json");
-    }
-    renderRecipe(parsed);
+    renderRecipe(parsed, "Local File");
   } catch (err) {
-    const badge = $("recipe-badge");
-    badge.className = "badge err";
-    badge.textContent = "Invalid JSON";
+    $("recipe-badge").className = "badge err";
+    $("recipe-badge").textContent = "Invalid JSON";
     $("recipe-summary").classList.remove("hidden");
     $("recipe-summary").textContent = `Error reading recipegame.json: ${err.message}`;
   }
 }
 
-async function loadRecipeFromUrl(url) {
+async function loadRecipeFromUrl(url, label = "") {
   try {
     const resp = await fetch(url);
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
     const parsed = await resp.json();
-    renderRecipe(parsed);
+    renderRecipe(parsed, label);
   } catch (err) {
     $("recipe-badge").className = "badge err";
     $("recipe-badge").textContent = "Fetch Error";
     $("recipe-summary").classList.remove("hidden");
     $("recipe-summary").textContent = `Could not load recipe from URL: ${err.message}`;
   }
+}
+
+function handleDeepLinkRecipe(rawUrl) {
+  let parsedUrl;
+  try {
+    parsedUrl = new URL(rawUrl, window.location.href);
+  } catch {
+    return;
+  }
+  const sameOrigin = parsedUrl.origin === window.location.origin;
+  if (sameOrigin) {
+    loadRecipeFromUrl(parsedUrl.href, "Built-in");
+    return;
+  }
+  if (parsedUrl.protocol !== "https:") {
+    const box = $("deeplink-confirm");
+    box.classList.remove("hidden");
+    box.innerHTML = `<strong>Blocked insecure recipe link:</strong> External <code>?recipe=</code> URLs must use <code>https://</code>.`;
+    return;
+  }
+  // Require explicit user confirmation for third-party remote recipe URLs
+  const box = $("deeplink-confirm");
+  box.classList.remove("hidden");
+  box.innerHTML = `
+    <div><strong>External Recipe Deep-Link Detected</strong> from <code>${esc(parsedUrl.origin)}</code></div>
+    <div class="muted" style="margin:4px 0 8px;word-break:break-all;">${esc(parsedUrl.href)}</div>
+    <div class="btn-group" style="justify-content:flex-start;">
+      <button id="btn-confirm-deeplink" class="btn-primary btn-sm">Load External Recipe</button>
+      <button id="btn-dismiss-deeplink" class="btn-ghost btn-sm">Dismiss</button>
+    </div>
+  `;
+  $("btn-confirm-deeplink").onclick = () => {
+    box.classList.add("hidden");
+    loadRecipeFromUrl(parsedUrl.href, parsedUrl.hostname);
+  };
+  $("btn-dismiss-deeplink").onclick = () => box.classList.add("hidden");
 }
 
 function setSourceFiles(fileList) {
@@ -104,113 +152,84 @@ function setSourceFiles(fileList) {
   syncConvertButton();
 }
 
-/**
- * Browser-native PNG texture downscaler using OffscreenCanvas / createImageBitmap.
- */
-async function browserDownscalePng(bytes, width, height, maxDim) {
-  if (typeof createImageBitmap === "undefined" || typeof OffscreenCanvas === "undefined") {
-    return bytes;
-  }
-  const scale = maxDim / Math.max(width, height);
-  const nw = Math.max(1, Math.round(width * scale));
-  const nh = Math.max(1, Math.round(height * scale));
-  const bmp = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
-  const canvas = new OffscreenCanvas(nw, nh);
-  const ctx = canvas.getContext("2d");
-  ctx.drawImage(bmp, 0, 0, nw, nh);
-  bmp.close();
-  const outBlob = await canvas.convertToBlob({ type: "image/png" });
-  return new Uint8Array(await outBlob.arrayBuffer());
-}
-
-/**
- * Ingest any user input (.zip, .rar, folder, or single file) into uniform [{ path, bytes }].
- */
-async function ingestSourceFiles(files) {
-  // Case 1: Single archive (.zip or .rar)
-  if (files.length === 1) {
-    const f = files[0];
-    const head = new Uint8Array(await f.slice(0, 16).arrayBuffer());
-    const isZip = head.length >= 4 && head[0] === 0x50 && head[1] === 0x4b && (head[2] === 0x03 || head[2] === 0x05);
-    if (isZip || f.name.toLowerCase().endsWith(".zip")) {
-      setProgress(10, `Reading ZIP archive '${f.name}'...`);
-      const buf = new Uint8Array(await f.arrayBuffer());
-      return await readZipEntries(buf, (done, total) => setProgress(10 + Math.round((done / Math.max(1, total)) * 20), `Extracting ZIP (${done}/${total})...`));
-    }
-    if (isRarMagic(head) || f.name.toLowerCase().endsWith(".rar")) {
-      const ab = await f.arrayBuffer();
-      return await readRarEntries(ab, setProgress);
-    }
+function renderResult(res) {
+  const logLines = [
+    ...(res.logs || []).map((l) => `[INFO] ${l}`),
+    ...(res.warnings || []).map((w) => `[WARN] ${w}`),
+    ...(res.errors || []).map((e) => `[FAIL] ${e}`),
+  ];
+  if (logLines.length > 0) {
+    $("log-output").textContent = logLines.join("\n");
+    $("log-output").classList.remove("hidden");
   }
 
-  // Case 2: Folder selection or single/multiple raw files (.pck, data.win, .v64, .love, .iso...)
-  const entries = [];
-  for (let i = 0; i < files.length; i++) {
-    const f = files[i];
-    const rel = f.webkitRelativePath || f.name;
-    entries.push({ path: rel, bytes: new Uint8Array(await f.arrayBuffer()) });
-    if (i % 20 === 0) {
-      setProgress(5 + Math.round((i / files.length) * 20), `Loading files (${i + 1}/${files.length})...`);
-    }
+  const rBox = $("result-box");
+  rBox.classList.remove("hidden");
+  if (!res.ok) {
+    rBox.className = "result-err";
+    rBox.innerHTML = `<strong>Conversion Stopped:</strong><ul>${(res.errors || ["Unknown error"]).map((e) => `<li>${esc(e)}</li>`).join("")}</ul>`;
+    return;
   }
-  return entries;
+
+  if (state.downloadUrl) URL.revokeObjectURL(state.downloadUrl);
+  const blob = res.blob || new Blob([res.zipBytes], { type: "application/zip" });
+  state.downloadUrl = URL.createObjectURL(blob);
+  const mb = (blob.size / (1024 * 1024)).toFixed(2);
+  rBox.className = "result-ok";
+  rBox.innerHTML = `
+    <strong>Game Pack Ready!</strong> (${res.manifest.stats.total_files} files, ${mb} MB${res.zip64 ? ", ZIP64" : ""})<br/>
+    <span class="muted">${esc(state.recipe.output?.import_hint || "Import this ZIP into your APK shell via SAF.")}</span><br/>
+    <a class="download-btn" href="${state.downloadUrl}" download="${esc(res.packFilename)}">Download ${esc(res.packFilename)}</a>
+  `;
 }
 
 async function runConversion() {
-  if (!state.recipe || state.sourceFiles.length === 0) return;
-  $("btn-convert").disabled = true;
+  if (!state.recipe || state.sourceFiles.length === 0 || state.worker) return;
   $("result-box").classList.add("hidden");
   $("log-output").classList.add("hidden");
+  setProgress(2, "Starting local Web Worker...");
 
   let wakeLock = null;
-  try {
-    if (navigator.wakeLock?.request) {
-      wakeLock = await navigator.wakeLock.request("screen").catch(() => null);
-    }
-    const entries = await ingestSourceFiles(state.sourceFiles);
-    const res = await matchAndConvert({
-      recipe: state.recipe,
-      entries,
-      onProgress: setProgress,
-      downscalePngFn: browserDownscalePng,
-    });
-
-    const logLines = [
-      ...res.logs.map((l) => `[INFO] ${l}`),
-      ...res.warnings.map((w) => `[WARN] ${w}`),
-      ...res.errors.map((e) => `[FAIL] ${e}`),
-    ];
-    if (logLines.length > 0) {
-      $("log-output").textContent = logLines.join("\n");
-      $("log-output").classList.remove("hidden");
-    }
-
-    const rBox = $("result-box");
-    rBox.classList.remove("hidden");
-    if (!res.ok) {
-      rBox.className = "result-err";
-      rBox.innerHTML = `<strong>Conversion Stopped:</strong><ul>${res.errors.map((e) => `<li>${esc(e)}</li>`).join("")}</ul>`;
-    } else {
-      if (state.downloadUrl) URL.revokeObjectURL(state.downloadUrl);
-      const blob = new Blob([res.zipBytes], { type: "application/zip" });
-      state.downloadUrl = URL.createObjectURL(blob);
-      const mb = (blob.size / (1024 * 1024)).toFixed(2);
-      rBox.className = "result-ok";
-      rBox.innerHTML = `
-        <strong>Game Pack Ready!</strong> (${res.manifest.stats.total_files} files, ${mb} MB)<br/>
-        <span class="muted">${esc(state.recipe.output?.import_hint || "Import this ZIP into your APK shell via SAF.")}</span><br/>
-        <a class="download-btn" href="${state.downloadUrl}" download="${esc(res.packFilename)}">Download ${esc(res.packFilename)}</a>
-      `;
-    }
-  } catch (err) {
-    const rBox = $("result-box");
-    rBox.classList.remove("hidden");
-    rBox.className = "result-err";
-    rBox.innerHTML = `<strong>Unexpected Error:</strong> ${esc(err.message)}`;
-  } finally {
-    if (wakeLock) wakeLock.release().catch(() => {});
-    syncConvertButton();
+  if (navigator.wakeLock?.request) {
+    wakeLock = await navigator.wakeLock.request("screen").catch(() => null);
   }
+
+  const worker = new Worker(new URL("./worker/pack.worker.mjs", import.meta.url), { type: "module" });
+  state.worker = worker;
+  syncConvertButton();
+
+  const cleanup = () => {
+    if (wakeLock) wakeLock.release().catch(() => {});
+    if (state.worker === worker) {
+      worker.terminate();
+      state.worker = null;
+    }
+    syncConvertButton();
+  };
+
+  worker.onmessage = (event) => {
+    const msg = event.data || {};
+    if (msg.type === "progress") {
+      setProgress(msg.pct, msg.text);
+    } else if (msg.type === "done") {
+      renderResult(msg.result);
+      cleanup();
+    }
+  };
+
+  worker.onerror = (err) => {
+    renderResult({ ok: false, errors: [`Worker error: ${err.message || "Failed to execute Web Worker"}`] });
+    cleanup();
+  };
+
+  worker.postMessage({
+    type: "convert",
+    recipe: state.recipe,
+    files: state.sourceFiles,
+    patchFile: state.patchFile,
+    filenameEncoding: $("opt-encoding").value,
+    injectRpgmvShim: $("opt-rpgmv-shim").checked,
+  });
 }
 
 // Wire UI events
@@ -220,13 +239,35 @@ $("btn-theme").onclick = () => {
 };
 $("btn-pick-recipe").onclick = () => $("recipe-input").click();
 $("recipe-input").onchange = (e) => e.target.files?.[0] && loadRecipeFromFile(e.target.files[0]);
-$("preset-select").onchange = (e) => e.target.value && loadRecipeFromUrl(e.target.value);
+$("preset-select").onchange = (e) => e.target.value && loadRecipeFromUrl(e.target.value, "Built-in Preset");
 
 $("btn-pick-archive").onclick = () => $("source-file-input").click();
 $("btn-pick-folder").onclick = () => $("source-folder-input").click();
 $("source-file-input").onchange = (e) => setSourceFiles(e.target.files);
 $("source-folder-input").onchange = (e) => setSourceFiles(e.target.files);
+
+$("btn-pick-patch").onclick = () => $("patch-file-input").click();
+$("patch-file-input").onchange = (e) => {
+  const f = e.target.files?.[0];
+  if (!f) return;
+  state.patchFile = f;
+  $("patch-label").textContent = `${f.name} (${(f.size / 1024).toFixed(1)} KB)`;
+  $("btn-clear-patch").classList.remove("hidden");
+};
+$("btn-clear-patch").onclick = () => {
+  state.patchFile = null;
+  $("patch-file-input").value = "";
+  $("patch-label").textContent = "None selected";
+  $("btn-clear-patch").classList.add("hidden");
+};
+
 $("btn-convert").onclick = runConversion;
+$("btn-cancel").onclick = () => {
+  if (state.worker) {
+    state.worker.postMessage({ type: "cancel" });
+    setProgress(0, "Cancelling...");
+  }
+};
 
 // Drag & Drop support
 for (const [zoneId, handler] of [
@@ -246,13 +287,41 @@ for (const [zoneId, handler] of [
   });
 }
 
-// Auto-load `?recipe=<url>` deep-link from APK shell or GitHub Releases
+// PWA Install prompt handling
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  state.deferredInstallPrompt = e;
+  $("btn-install").classList.remove("hidden");
+});
+$("btn-install").onclick = async () => {
+  if (!state.deferredInstallPrompt) return;
+  state.deferredInstallPrompt.prompt();
+  await state.deferredInstallPrompt.userChoice;
+  state.deferredInstallPrompt = null;
+  $("btn-install").classList.add("hidden");
+};
+
+// Deep-link `?recipe=<url>` with security gate
 const params = new URLSearchParams(window.location.search);
 if (params.get("recipe")) {
-  loadRecipeFromUrl(params.get("recipe"));
+  handleDeepLinkRecipe(params.get("recipe"));
 }
 
-// Register offline PWA service worker
+// Register offline PWA Service Worker with update notification
 if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("./sw.js").catch(() => {});
+  navigator.serviceWorker
+    .register("./sw.js")
+    .then((reg) => {
+      reg.addEventListener("updatefound", () => {
+        const nw = reg.installing;
+        if (!nw) return;
+        nw.addEventListener("statechange", () => {
+          if (nw.state === "installed" && navigator.serviceWorker.controller) {
+            $("sw-update-banner").classList.remove("hidden");
+            $("btn-sw-reload").onclick = () => window.location.reload();
+          }
+        });
+      });
+    })
+    .catch(() => {});
 }

@@ -4,25 +4,42 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>portify-pack — Client-Side Game Pack Converter</title>
-  <meta name="description" content="Convert your legally owned original game copy (.zip, .rar, folder, ROM/PCK) into a shell-ready Game Pack ZIP using recipegame.json — 100% locally in your browser." />
+  <meta name="description" content="Convert your legally owned original game copy (.zip, .rar, folder, ROM/PCK/EXE) into a shell-ready Game Pack ZIP using recipegame.json — 100% locally in your browser." />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self' https:; object-src 'none'; base-uri 'self';" />
+  <link rel="canonical" href="https://botchan-21.github.io/portify-pack/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://botchan-21.github.io/portify-pack/" />
+  <meta property="og:title" content="portify-pack — 100% Local Browser Game Pack Converter" />
+  <meta property="og:description" content="Zero-upload PWA converter for portify recipegame.json. Streaming ZIP64, offline RAR WASM, RPG Maker MV/MZ, Godot, GameMaker, N64/PS1/PSP & BPS/IPS patching." />
+  <link rel="icon" type="image/svg+xml" href="./assets/icons/icon.svg" />
+  <link rel="apple-touch-icon" href="./assets/icons/icon-192.png" />
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="stylesheet" href="./src/styles.css" />
 </head>
 <body>
   <header class="topbar">
     <div class="brand">
-      <span class="logo">⚡</span>
+      <img src="./assets/icons/icon.svg" alt="portify-pack" class="logo-img" width="32" height="32" />
       <div>
-        <h1>portify-pack</h1>
-        <p class="subtitle">100% Local Browser Game Pack Converter • Zero Server Uploads</p>
+        <h1>portify-pack <span class="ver-pill">v2.0</span></h1>
+        <p class="subtitle">100% Local Browser Game Pack Converter • Streaming ZIP64 • Zero Uploads</p>
       </div>
     </div>
-    <button id="btn-theme" class="btn-ghost" title="Toggle theme">Theme</button>
+    <div class="topbar-actions">
+      <button id="btn-install" class="btn-primary btn-sm hidden" title="Install offline PWA">Install App</button>
+      <button id="btn-theme" class="btn-ghost" title="Toggle theme">Theme</button>
+    </div>
   </header>
 
   <main class="container">
     <section class="banner">
-      <strong>Privacy &amp; Legal First:</strong> Your game files <strong>never leave your device</strong>. Everything runs locally in your browser (Android Chrome / Desktop) and matches your copy against the shell's <code>recipegame.json</code>.
+      <strong>Privacy &amp; Legal First:</strong> Your game files <strong>never leave your device</strong>. Everything runs in a local Web Worker (Android Chrome / Desktop, works 100% offline including RAR WASM) against your shell's <code>recipegame.json</code>.
+    </section>
+
+    <section id="deeplink-confirm" class="banner warn-banner hidden"></section>
+    <section id="sw-update-banner" class="banner ok-banner hidden">
+      <span>A new version of <strong>portify-pack</strong> is ready offline.</span>
+      <button id="btn-sw-reload" class="btn-primary btn-sm">Reload Now</button>
     </section>
 
     <!-- STEP 1: recipegame.json -->
@@ -32,7 +49,7 @@
         <h2>Load <code>recipegame.json</code></h2>
         <span id="recipe-badge" class="badge warn">Waiting</span>
       </div>
-      <p class="muted">Select the <code>recipegame.json</code> downloaded alongside your APK shell (or pick a built-in engine preset below).</p>
+      <p class="muted">Select the <code>recipegame.json</code> downloaded alongside your APK/PortMaster shell, or pick a built-in engine/console preset below.</p>
 
       <div class="dropzone" id="recipe-drop">
         <input type="file" id="recipe-input" accept=".json,application/json" hidden />
@@ -43,12 +60,24 @@
       <div class="preset-row">
         <label class="muted" for="preset-select">Built-in presets:</label>
         <select id="preset-select">
-          <option value="">-- Select a built-in engine recipe --</option>
-          <option value="./recipes/rpgmv-android.json">RPG Maker MV/MZ (Android WebView Shell)</option>
-          <option value="./recipes/gamemaker-android.json">GameMaker VM (Android / gmloader-next)</option>
-          <option value="./recipes/godot4-android.json">Godot 4.x (Android Decoupled Shell)</option>
-          <option value="./recipes/mkxpz-rgss3.json">RPG Maker VX Ace / RGSS3 (mkxp-z)</option>
-          <option value="./recipes/n64-z64.json">Nintendo 64 ROM (.v64/.n64 -> .z64)</option>
+          <option value="">-- Select a built-in engine / console recipe --</option>
+          <optgroup label="PC &amp; Indie Engines (Android / PortMaster)">
+            <option value="./recipes/rpgmv-android.json">RPG Maker MV/MZ (Android WebView Shell — auto-flattens www/ + shim)</option>
+            <option value="./recipes/mkxpz-rgss3.json">RPG Maker XP/VX/VX Ace — RGSS3 (mkxp-z)</option>
+            <option value="./recipes/gamemaker-android.json">GameMaker VM (Android / gmloader-next — assets/game.droid)</option>
+            <option value="./recipes/godot4-android.json">Godot 4.x (Android Decoupled — standalone .pck or embedded .exe)</option>
+            <option value="./recipes/godot3-android.json">Godot 3.x (Android 16 KB / PortMaster FRT)</option>
+            <option value="./recipes/love2d-android.json">LÖVE / Love2D (.love or Lua folder)</option>
+            <option value="./recipes/renpy-android.json">Ren'Py Visual Novel (game/*.rpa / .rpyc)</option>
+            <option value="./recipes/fna-monogame.json">XNA / FNA / MonoGame (Android / PortMaster)</option>
+            <option value="./recipes/portmaster-linux-arm64.json">Generic Linux ARM64 PortMaster Game Pack</option>
+          </optgroup>
+          <optgroup label="Console Eras (ROMs, Optical Discs &amp; Clean-Room Patches)">
+            <option value="./recipes/n64-z64.json">Nintendo 64 ROM (.v64/.n64 -&gt; big-endian .z64 + optional BPS/IPS)</option>
+            <option value="./recipes/ps1-saturn-disc.json">PS1 / Sega Saturn Raw Optical Disc (.bin/.cue/.chd geometry verifier)</option>
+            <option value="./recipes/psp-iso.json">PlayStation Portable UMD Disc (.iso/.cso verifier)</option>
+            <option value="./recipes/retro-rom-patch.json">8/16/32-Bit Console ROM + Clean-Room .BPS/.IPS Patch Builder</option>
+          </optgroup>
         </select>
       </div>
 
@@ -62,7 +91,7 @@
         <h2>Select Original Game Copy</h2>
         <span id="source-badge" class="badge warn">Waiting</span>
       </div>
-      <p class="muted" id="source-hint">Accepts <code>.zip</code>, <code>.rar</code>, game <strong>folders</strong>, or single files (<code>.pck</code>, <code>data.win</code>, <code>.love</code>, <code>.v64</code>, <code>.iso</code>, <code>.rgss3a</code>).</p>
+      <p class="muted" id="source-hint">Accepts <code>.zip</code> (streaming ZIP64), <code>.rar</code> (offline WASM), game <strong>folders</strong>, or single files (<code>.pck</code>, <code>.exe</code>, <code>data.win</code>, <code>.love</code>, <code>.v64</code>, <code>.iso</code>, <code>.bin</code>, <code>.rgss3a</code>).</p>
 
       <div class="dropzone" id="source-drop">
         <input type="file" id="source-file-input" multiple hidden />
@@ -74,6 +103,34 @@
         <span class="muted">or drag &amp; drop archive/files here</span>
       </div>
       <div id="source-summary" class="info-box hidden"></div>
+
+      <details class="adv-box">
+        <summary>Advanced Options (Encoding, RPG Maker Shim, Optional .BPS/.IPS Patch)</summary>
+        <div class="adv-grid">
+          <label class="adv-field">
+            <span>Legacy ZIP Filename Encoding:</span>
+            <select id="opt-encoding">
+              <option value="auto">Auto (UTF-8 -&gt; Shift-JIS -&gt; Windows-1252)</option>
+              <option value="utf-8">Force UTF-8</option>
+              <option value="shift-jis">Force Shift-JIS / CP932 (Japanese)</option>
+              <option value="windows-1252">Force Windows-1252 (Western Legacy)</option>
+            </select>
+          </label>
+          <label class="adv-check">
+            <input type="checkbox" id="opt-rpgmv-shim" checked />
+            <span>Auto-inject <code>portify-rpgmv-shim.js</code> for RPG Maker MV/MZ (fixes <code>.ogg</code> audio &amp; NW.js plugins)</span>
+          </label>
+          <div class="adv-field">
+            <span>Optional Clean-Room Patch (<code>.bps</code> / <code>.ips</code>):</span>
+            <div class="btn-group" style="justify-content:flex-start;">
+              <input type="file" id="patch-file-input" accept=".bps,.ips" hidden />
+              <button type="button" id="btn-pick-patch" class="btn-secondary btn-sm">Choose .BPS / .IPS</button>
+              <button type="button" id="btn-clear-patch" class="btn-ghost btn-sm hidden">Clear</button>
+              <span id="patch-label" class="muted">None selected</span>
+            </div>
+          </div>
+        </div>
+      </details>
     </section>
 
     <!-- STEP 3: Scan, Match & Convert -->
@@ -82,7 +139,10 @@
         <span class="step-pill">3</span>
         <h2>Scan, Match &amp; Build Game Pack</h2>
       </div>
-      <button id="btn-convert" class="btn-convert" disabled>Scan &amp; Convert to Game Pack ZIP</button>
+      <div class="convert-row">
+        <button id="btn-convert" class="btn-convert" disabled>Scan &amp; Convert to Game Pack ZIP</button>
+        <button id="btn-cancel" class="btn-danger hidden">Cancel</button>
+      </div>
 
       <div id="progress-wrap" class="progress-wrap hidden">
         <div class="progress-bar"><div id="progress-fill" class="progress-fill"></div></div>
@@ -95,7 +155,9 @@
   </main>
 
   <footer class="footer">
-    Powered by <a href="https://github.com/Botchan-21/portify" target="_blank" rel="noopener">portify</a> • Open-Source MIT • Zero copyrighted assets
+    Live PWA: <a href="https://botchan-21.github.io/portify-pack/">botchan-21.github.io/portify-pack</a> •
+    <a href="https://github.com/Botchan-21/portify-pack" target="_blank" rel="noopener">GitHub Repo</a> •
+    Powered by <a href="https://github.com/Botchan-21/portify" target="_blank" rel="noopener">portify</a> • MIT License
   </footer>
 
   <script type="module" src="./src/app.js"></script>

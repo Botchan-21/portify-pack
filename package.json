@@ -1,9 +1,29 @@
 {
   "name": "portify-pack",
-  "version": "1.0.0",
-  "description": "100% client-side GitHub Pages PWA converter for portify recipegame.json — turns legally owned original game copies (.zip, .rar, folder, ROM/PCK) into shell-ready Game Pack ZIPs directly on Android or PC with zero server uploads.",
+  "version": "2.0.0",
+  "description": "100% client-side GitHub Pages PWA converter for portify recipegame.json — turns legally owned original game copies (.zip, .rar, folder, ROM/PCK/EXE) into shell-ready Game Pack ZIPs directly on Android or PC with zero server uploads.",
+  "homepage": "https://botchan-21.github.io/portify-pack/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Botchan-21/portify-pack.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Botchan-21/portify-pack/issues"
+  },
+  "keywords": [
+    "portify",
+    "portify-pack",
+    "game-porting",
+    "pwa",
+    "client-side",
+    "zip64",
+    "android",
+    "portmaster",
+    "retrogaming"
+  ],
   "type": "module",
   "scripts": {
+    "build": "node ./scripts/build-dist.mjs",
     "test": "node --test test/*.test.mjs"
   },
   "license": "MIT",

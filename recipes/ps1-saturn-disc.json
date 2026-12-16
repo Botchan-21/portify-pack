@@ -1,0 +1,37 @@
+{
+  "schema_version": "1.0",
+  "game_id": "ps1-saturn-disc",
+  "game_title": "PS1 / Sega Saturn Raw Optical Disc Verifier (.bin/.cue/.chd)",
+  "source_platform": "ps1",
+  "target_platform": "android-arm64",
+  "selected_path": "embedded-emulator",
+  "shell": {
+    "package_name": "id.portify.opticaldisc",
+    "shell_type": "embedded-emulator-sdl3",
+    "min_shell_version": "1.0.0",
+    "game_abi_version": null,
+    "requires_native_recomp_so": false
+  },
+  "input": {
+    "label": "Select your legally dumped PS1/Saturn .bin + .cue files, .chd, or archive (.zip, .rar)",
+    "accepted_formats": ["bin", "cue", "chd", "iso", "zip", "rar", "folder"],
+    "auto_strip_root_folder": true,
+    "case_insensitive_match": true,
+    "must_exist": [],
+    "any_of": ["*.bin", "*.cue", "*.chd", "*.iso"],
+    "exclude_globs": ["*.txt", "*.nfo"]
+  },
+  "steps": [
+    { "op": "validate_files" },
+    { "op": "verify_disc_geometry" },
+    { "op": "normalize_paths", "fix_backslash": true, "lowercase_paths": false, "strip_crlf_ext": [".cue"] },
+    { "op": "emit_manifest", "target_profile": "tier-4gb-mid" },
+    { "op": "pack_zip", "output_name": "ps1-saturn-disc-pack.zip" }
+  ],
+  "output": {
+    "pack_filename": "ps1-saturn-disc-pack.zip",
+    "format": "zip",
+    "target_profile": "tier-4gb-mid",
+    "import_hint": "Import ps1-saturn-disc-pack.zip into your PS1/Saturn Android shell via SAF."
+  }
+}

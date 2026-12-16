@@ -1,0 +1,38 @@
+{
+  "schema_version": "1.0",
+  "game_id": "fna-monogame-generic",
+  "game_title": "XNA / FNA / MonoGame PC Title (Android / PortMaster)",
+  "source_platform": "windows-x64",
+  "target_platform": "android-arm64",
+  "selected_path": "engine-runtime-swap",
+  "shell": {
+    "package_name": "id.portify.fnagame",
+    "shell_type": "fna-monogame-sdl3",
+    "min_shell_version": "1.0.0",
+    "game_abi_version": null,
+    "requires_native_recomp_so": false
+  },
+  "input": {
+    "label": "Select your original XNA/FNA/MonoGame folder or archive (.zip, .rar)",
+    "accepted_formats": ["zip", "rar", "folder"],
+    "auto_strip_root_folder": true,
+    "case_insensitive_match": true,
+    "must_exist": [],
+    "any_of": ["Content/**", "*.xnb", "FNA.dll", "MonoGame.Framework.dll"],
+    "exclude_globs": ["steam_api*.dll", "CSteamworks.dll", "d3d*.dll", "SDL2.dll", "FAudio.dll", "FNA3D.dll"]
+  },
+  "steps": [
+    { "op": "reject_drm" },
+    { "op": "validate_files" },
+    { "op": "normalize_paths", "fix_backslash": true, "lowercase_paths": false, "strip_crlf_ext": [".ini", ".cfg", ".tsv", ".csv"] },
+    { "op": "downscale_png", "max_texture_dim": 2048 },
+    { "op": "emit_manifest", "target_profile": "tier-4gb-mid" },
+    { "op": "pack_zip", "output_name": "fna-monogame-portify-pack.zip" }
+  ],
+  "output": {
+    "pack_filename": "fna-monogame-portify-pack.zip",
+    "format": "zip",
+    "target_profile": "tier-4gb-mid",
+    "import_hint": "Import fna-monogame-portify-pack.zip into your FNA/MonoGame Android shell via SAF (or PortMaster gamedata/)."
+  }
+}

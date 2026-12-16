@@ -1,0 +1,38 @@
+{
+  "schema_version": "1.0",
+  "game_id": "love2d-generic",
+  "game_title": "LÖVE / Love2D Game (Android / PortMaster)",
+  "source_platform": "windows-x64",
+  "target_platform": "android-arm64",
+  "selected_path": "engine-runtime-swap",
+  "shell": {
+    "package_name": "id.portify.love2dgame",
+    "shell_type": "love2d-decoupled",
+    "min_shell_version": "1.0.0",
+    "game_abi_version": null,
+    "requires_native_recomp_so": false
+  },
+  "input": {
+    "label": "Select your original .love file, Lua game folder (main.lua), or archive (.zip, .rar)",
+    "accepted_formats": ["zip", "rar", "folder", "love"],
+    "auto_strip_root_folder": true,
+    "case_insensitive_match": true,
+    "must_exist": [],
+    "any_of": ["*.love", "main.lua"],
+    "exclude_globs": ["*.exe", "*.dll", "love.exe"]
+  },
+  "steps": [
+    { "op": "reject_drm" },
+    { "op": "validate_files" },
+    { "op": "normalize_paths", "fix_backslash": true, "lowercase_paths": false, "strip_crlf_ext": [".ini", ".cfg", ".tsv", ".csv"] },
+    { "op": "downscale_png", "max_texture_dim": 2048 },
+    { "op": "emit_manifest", "target_profile": "tier-4gb-mid" },
+    { "op": "pack_zip", "output_name": "love2d-portify-pack.zip" }
+  ],
+  "output": {
+    "pack_filename": "love2d-portify-pack.zip",
+    "format": "zip",
+    "target_profile": "tier-4gb-mid",
+    "import_hint": "Import love2d-portify-pack.zip into your LÖVE 11.5 Android shell via SAF."
+  }
+}

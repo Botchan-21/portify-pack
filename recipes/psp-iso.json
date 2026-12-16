@@ -1,0 +1,37 @@
+{
+  "schema_version": "1.0",
+  "game_id": "psp-umd-iso",
+  "game_title": "PlayStation Portable UMD Disc Verifier (.iso / .cso)",
+  "source_platform": "psp",
+  "target_platform": "android-arm64",
+  "selected_path": "static-recomp",
+  "shell": {
+    "package_name": "id.portify.pspport",
+    "shell_type": "static-recomp-sdl3",
+    "min_shell_version": "1.0.0",
+    "game_abi_version": 1,
+    "requires_native_recomp_so": true,
+    "native_recomp_note": "PSP static-recomp ports verify and pack disc assets here; native recompiled code (lib<game>_code.so) must be built with the port's PC/NDK recompiler."
+  },
+  "input": {
+    "label": "Select your legally dumped PSP .iso or .cso image (or archive .zip/.rar)",
+    "accepted_formats": ["iso", "cso", "chd", "zip", "rar"],
+    "auto_strip_root_folder": true,
+    "case_insensitive_match": true,
+    "must_exist": [],
+    "any_of": ["*.iso", "*.cso", "*.chd"],
+    "exclude_globs": ["*.txt", "*.nfo"]
+  },
+  "steps": [
+    { "op": "validate_files" },
+    { "op": "verify_disc_geometry" },
+    { "op": "emit_manifest", "target_profile": "tier-4gb-mid" },
+    { "op": "pack_zip", "output_name": "psp-umd-portify-pack.zip" }
+  ],
+  "output": {
+    "pack_filename": "psp-umd-portify-pack.zip",
+    "format": "zip",
+    "target_profile": "tier-4gb-mid",
+    "import_hint": "Import psp-umd-portify-pack.zip into your PSP Android shell via SAF."
+  }
+}

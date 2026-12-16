@@ -13,8 +13,8 @@
     "requires_native_recomp_so": false
   },
   "input": {
-    "label": "Select your original Godot .pck file, game folder, or archive (.zip, .rar)",
-    "accepted_formats": ["zip", "rar", "folder", "pck"],
+    "label": "Select your original Godot 4 .pck, self-contained .exe, game folder, or archive (.zip, .rar)",
+    "accepted_formats": ["zip", "rar", "folder", "pck", "exe"],
     "auto_strip_root_folder": true,
     "case_insensitive_match": true,
     "must_exist": [],
@@ -23,6 +23,7 @@
   },
   "steps": [
     { "op": "reject_drm" },
+    { "op": "carve_embedded_pck" },
     { "op": "validate_files" },
     { "op": "normalize_paths", "fix_backslash": true, "lowercase_paths": false, "strip_crlf_ext": [".ini", ".cfg"] },
     { "op": "emit_manifest", "target_profile": "tier-4gb-mid" },

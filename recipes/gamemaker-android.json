@@ -19,11 +19,12 @@
     "case_insensitive_match": true,
     "must_exist": [],
     "any_of": ["data.win", "game.unx", "game.droid", "game.ios"],
-    "exclude_globs": ["*.exe", "*.dll", "steam_api*.dll"]
+    "exclude_globs": ["*.exe", "*.dll", "steam_api*.dll", "options.ini"]
   },
   "steps": [
     { "op": "reject_drm" },
     { "op": "validate_files" },
+    { "op": "remap_gmloader", "assets_prefix": "assets" },
     { "op": "normalize_paths", "fix_backslash": true, "lowercase_paths": false, "strip_crlf_ext": [".ini", ".tsv", ".csv"] },
     { "op": "emit_manifest", "target_profile": "tier-4gb-mid" },
     { "op": "pack_zip", "output_name": "gamemaker-portify-pack.zip" }
@@ -32,6 +33,6 @@
     "pack_filename": "gamemaker-portify-pack.zip",
     "format": "zip",
     "target_profile": "tier-4gb-mid",
-    "import_hint": "Import gamemaker-portify-pack.zip into your GameMaker runner shell via SAF (or extract into PortMaster gamedata/)."
+    "import_hint": "Import gamemaker-portify-pack.zip into your GameMaker runner shell via SAF (or rename/place as gamedata/game.port for gmloader-next)."
   }
 }

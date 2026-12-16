@@ -1,15 +1,11 @@
 /**
- * portify-pack Client-Side RAR (RAR4 & RAR5) Extractor Adapter (v1.0.0)
+ * portify-pack 100% Offline Vendored RAR (RAR4 & RAR5) Extractor Adapter (v2.0.0)
  *
- * Uses `node-unrar-js` WASM directly in the browser (100% client-side, zero uploads).
- * Loaded lazily ONLY when the user drops a `.rar` file so `.zip`/folder/single-file users
- * incur zero extra download overhead and work 100% offline.
+ * Uses locally vendored `vendor/unrar/index.esm.js` + `vendor/unrar/js/unrar.wasm`
+ * (zero third-party CDN runtime dependency, precached by Service Worker for 100% offline use).
  */
 
 import { sanitizeArchivePath } from "./zip-codec.mjs";
-
-const UNRAR_CDN_ESM = "https://cdn.jsdelivr.net/npm/node-unrar-js@2.0.2/esm/index.js";
-const UNRAR_CDN_WASM = "https://cdn.jsdelivr.net/npm/node-unrar-js@2.0.2/esm/js/unrar.wasm";
 
 let cachedWasmBinary = null;
 let cachedModule = null;
@@ -20,17 +16,27 @@ export function isRarMagic(u8) {
   return u8[0] === 0x52 && u8[1] === 0x61 && u8[2] === 0x72 && u8[3] === 0x21 && u8[4] === 0x1a && u8[5] === 0x07;
 }
 
-export async function readRarEntries(rarArrayBuffer, onProgress = () => {}) {
-  onProgress(10, "Loading client-side RAR (WASM) engine...");
+async function loadLocalWasm() {
+  const wasmUrl = new URL("../../vendor/unrar/js/unrar.wasm", import.meta.url);
+  if (wasmUrl.protocol === "file:") {
+    const fs = await import("node:fs");
+    const buf = fs.readFileSync(wasmUrl);
+    return buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
+  }
+  const resp = await fetch(wasmUrl);
+  if (!resp.ok) throw new Error(`HTTP ${resp.status} loading local unrar.wasm`);
+  return await resp.arrayBuffer();
+}
+
+export async function readRarEntries(rarArrayBuffer, onProgress = () => {}, opts = {}) {
+  onProgress(10, "Loading offline vendored RAR (WASM) engine...");
   if (!cachedModule) {
     try {
-      cachedModule = await import(/* @vite-ignore */ UNRAR_CDN_ESM);
-      const wasmResp = await fetch(UNRAR_CDN_WASM);
-      if (!wasmResp.ok) throw new Error(`HTTP ${wasmResp.status}`);
-      cachedWasmBinary = await wasmResp.arrayBuffer();
+      cachedModule = await import("../../vendor/unrar/index.esm.js");
+      cachedWasmBinary = await loadLocalWasm();
     } catch (err) {
       throw new Error(
-        `Could not load client-side RAR WASM module (${err.message}). If you are offline, extract the .rar first or re-zip as .zip.`
+        `Could not initialize local RAR WASM engine (${err.message}). Re-zip as .zip or select the extracted game folder.`
       );
     }
   }
@@ -39,15 +45,30 @@ export async function readRarEntries(rarArrayBuffer, onProgress = () => {}) {
   const extractor = await cachedModule.createExtractorFromData({
     wasmBinary: cachedWasmBinary,
     data: rarArrayBuffer,
+    password: opts.password || "",
   });
 
   const extracted = extractor.extract();
   const entries = [];
   for (const file of extracted.files) {
     if (file.fileHeader.flags.directory) continue;
+    if (file.fileHeader.flags.encrypted && !opts.password) {
+      throw new Error(`Password-encrypted RAR entry rejected: '${file.fileHeader.name}'. Extract with your password first.`);
+    }
     const safePath = sanitizeArchivePath(file.fileHeader.name);
     if (!safePath || !file.extraction) continue;
-    entries.push({ path: safePath, bytes: new Uint8Array(file.extraction) });
+    const data = new Uint8Array(file.extraction);
+    entries.push({
+      path: safePath,
+      size: data.byteLength,
+      bytes: data,
+      async readHead(n = 65536) {
+        return data.subarray(0, Math.min(data.byteLength, n));
+      },
+      async readBytes() {
+        return data;
+      },
+    });
   }
   return entries;
 }

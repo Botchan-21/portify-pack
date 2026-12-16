@@ -18,11 +18,12 @@
     "auto_strip_root_folder": true,
     "case_insensitive_match": true,
     "must_exist": ["index.html"],
-    "any_of": ["js/rpg_core.js", "js/rmmz_core.js", "www/js/rpg_core.js", "www/js/rmmz_core.js"],
-    "exclude_globs": ["*.exe", "*.dll", "nw.pak", "icudtl.dat", "ffmpeg.dll"]
+    "any_of": ["js/rpg_core.js", "js/rmmz_core.js"],
+    "exclude_globs": ["*.exe", "*.dll", "*.pak", "*.bin", "icudtl.dat", "credits.html", "debug.log", "locales/**", "swiftshader/**"]
   },
   "steps": [
     { "op": "reject_drm" },
+    { "op": "flatten_rpgmv_www", "inject_shim": true },
     { "op": "validate_files" },
     { "op": "normalize_paths", "fix_backslash": true, "lowercase_paths": false, "strip_crlf_ext": [".tsv", ".csv", ".ini", ".cfg"] },
     { "op": "downscale_png", "max_texture_dim": 2048 },

@@ -3,6 +3,8 @@ name: Deploy portify-pack to GitHub Pages
 on:
   push:
     branches: ["main"]
+  pull_request:
+    branches: ["main"]
   workflow_dispatch:
 
 permissions:
@@ -15,26 +17,39 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  test:
+  test-and-build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - run: npm test
+      - name: Run regression & streaming ZIP64 test suite
+        run: npm test
+      - name: Build clean production dist/ bundle
+        run: npm run build
+      - name: Verify dist/ hygiene (no test/ or package.json leaks)
+        run: |
+          test -f dist/.nojekyll
+          test -f dist/index.html
+          test -f dist/manifest.webmanifest
+          test -f dist/assets/icons/icon-192.png
+          test -f dist/assets/icons/icon-512.png
+          test ! -e dist/package.json
+          test ! -d dist/test
+      - name: Upload Pages artifact
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: "./dist"
 
   deploy:
-    needs: test
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: test-and-build
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: "."
       - id: deployment
         uses: actions/deploy-pages@v4

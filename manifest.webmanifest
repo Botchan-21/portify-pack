@@ -1,9 +1,39 @@
 {
-  "name": "portify-pack",
+  "id": "/portify-pack/",
+  "name": "portify-pack — Client-Side Game Pack Converter",
   "short_name": "portify-pack",
-  "description": "100% Client-Side Game Pack Converter for portify recipegame.json",
+  "description": "100% Client-Side Game Pack Converter for portify recipegame.json — zero server uploads, works offline.",
   "start_url": "./index.html",
+  "scope": "./",
   "display": "standalone",
+  "orientation": "any",
   "background_color": "#0d1117",
-  "theme_color": "#0d1117"
+  "theme_color": "#0d1117",
+  "categories": ["utilities", "games"],
+  "icons": [
+    {
+      "src": "./assets/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./assets/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./assets/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "./assets/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
 }
