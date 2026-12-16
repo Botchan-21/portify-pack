@@ -1,0 +1,38 @@
+{
+  "schema_version": "1.0",
+  "game_id": "mkxpz-rgss3-generic",
+  "game_title": "RPG Maker VX Ace / RGSS3 (mkxp-z Android Shell)",
+  "source_platform": "windows-x64",
+  "target_platform": "android-arm64",
+  "selected_path": "engine-runtime-swap",
+  "shell": {
+    "package_name": "id.portify.mkxpzgame",
+    "shell_type": "mkxpz-rgss3",
+    "min_shell_version": "1.0.0",
+    "game_abi_version": null,
+    "requires_native_recomp_so": false
+  },
+  "input": {
+    "label": "Select your original RPG Maker XP/VX/VX Ace folder or archive (.zip, .rar)",
+    "accepted_formats": ["zip", "rar", "folder", "rgss3a", "rgss2a", "rgssad"],
+    "auto_strip_root_folder": true,
+    "case_insensitive_match": true,
+    "must_exist": [],
+    "any_of": ["Game.rgss3a", "Game.rgss2a", "Game.rgssad", "Data/Scripts.rvdata2", "Data/Scripts.rxdata"],
+    "exclude_globs": ["*.exe", "RGSS*.dll", "steam_api*.dll"]
+  },
+  "steps": [
+    { "op": "reject_drm" },
+    { "op": "validate_files" },
+    { "op": "normalize_paths", "fix_backslash": true, "lowercase_paths": false, "strip_crlf_ext": [".ini", ".tsv", ".csv"] },
+    { "op": "downscale_png", "max_texture_dim": 2048 },
+    { "op": "emit_manifest", "target_profile": "tier-4gb-mid" },
+    { "op": "pack_zip", "output_name": "mkxpz-portify-pack.zip" }
+  ],
+  "output": {
+    "pack_filename": "mkxpz-portify-pack.zip",
+    "format": "zip",
+    "target_profile": "tier-4gb-mid",
+    "import_hint": "Import mkxpz-portify-pack.zip via SAF inside your mkxp-z Android shell (Save*.rvdata2 files are preserved)."
+  }
+}

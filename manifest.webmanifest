@@ -1,0 +1,9 @@
+{
+  "name": "portify-pack",
+  "short_name": "portify-pack",
+  "description": "100% Client-Side Game Pack Converter for portify recipegame.json",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0d1117",
+  "theme_color": "#0d1117"
+}

@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>portify-pack — Client-Side Game Pack Converter</title>
+  <meta name="description" content="Convert your legally owned original game copy (.zip, .rar, folder, ROM/PCK) into a shell-ready Game Pack ZIP using recipegame.json — 100% locally in your browser." />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="stylesheet" href="./src/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo">⚡</span>
+      <div>
+        <h1>portify-pack</h1>
+        <p class="subtitle">100% Local Browser Game Pack Converter • Zero Server Uploads</p>
+      </div>
+    </div>
+    <button id="btn-theme" class="btn-ghost" title="Toggle theme">Theme</button>
+  </header>
+
+  <main class="container">
+    <section class="banner">
+      <strong>Privacy &amp; Legal First:</strong> Your game files <strong>never leave your device</strong>. Everything runs locally in your browser (Android Chrome / Desktop) and matches your copy against the shell's <code>recipegame.json</code>.
+    </section>
+
+    <!-- STEP 1: recipegame.json -->
+    <section class="card" id="step-recipe">
+      <div class="card-head">
+        <span class="step-pill">1</span>
+        <h2>Load <code>recipegame.json</code></h2>
+        <span id="recipe-badge" class="badge warn">Waiting</span>
+      </div>
+      <p class="muted">Select the <code>recipegame.json</code> downloaded alongside your APK shell (or pick a built-in engine preset below).</p>
+
+      <div class="dropzone" id="recipe-drop">
+        <input type="file" id="recipe-input" accept=".json,application/json" hidden />
+        <button id="btn-pick-recipe" class="btn-primary">Choose recipegame.json</button>
+        <span class="muted">or drag &amp; drop here</span>
+      </div>
+
+      <div class="preset-row">
+        <label class="muted" for="preset-select">Built-in presets:</label>
+        <select id="preset-select">
+          <option value="">-- Select a built-in engine recipe --</option>
+          <option value="./recipes/rpgmv-android.json">RPG Maker MV/MZ (Android WebView Shell)</option>
+          <option value="./recipes/gamemaker-android.json">GameMaker VM (Android / gmloader-next)</option>
+          <option value="./recipes/godot4-android.json">Godot 4.x (Android Decoupled Shell)</option>
+          <option value="./recipes/mkxpz-rgss3.json">RPG Maker VX Ace / RGSS3 (mkxp-z)</option>
+          <option value="./recipes/n64-z64.json">Nintendo 64 ROM (.v64/.n64 -> .z64)</option>
+        </select>
+      </div>
+
+      <div id="recipe-summary" class="info-box hidden"></div>
+    </section>
+
+    <!-- STEP 2: Original Copy -->
+    <section class="card" id="step-source">
+      <div class="card-head">
+        <span class="step-pill">2</span>
+        <h2>Select Original Game Copy</h2>
+        <span id="source-badge" class="badge warn">Waiting</span>
+      </div>
+      <p class="muted" id="source-hint">Accepts <code>.zip</code>, <code>.rar</code>, game <strong>folders</strong>, or single files (<code>.pck</code>, <code>data.win</code>, <code>.love</code>, <code>.v64</code>, <code>.iso</code>, <code>.rgss3a</code>).</p>
+
+      <div class="dropzone" id="source-drop">
+        <input type="file" id="source-file-input" multiple hidden />
+        <input type="file" id="source-folder-input" webkitdirectory directory multiple hidden />
+        <div class="btn-group">
+          <button id="btn-pick-archive" class="btn-primary">Choose File / .ZIP / .RAR</button>
+          <button id="btn-pick-folder" class="btn-secondary">Choose Game Folder</button>
+        </div>
+        <span class="muted">or drag &amp; drop archive/files here</span>
+      </div>
+      <div id="source-summary" class="info-box hidden"></div>
+    </section>
+
+    <!-- STEP 3: Scan, Match & Convert -->
+    <section class="card" id="step-convert">
+      <div class="card-head">
+        <span class="step-pill">3</span>
+        <h2>Scan, Match &amp; Build Game Pack</h2>
+      </div>
+      <button id="btn-convert" class="btn-convert" disabled>Scan &amp; Convert to Game Pack ZIP</button>
+
+      <div id="progress-wrap" class="progress-wrap hidden">
+        <div class="progress-bar"><div id="progress-fill" class="progress-fill"></div></div>
+        <div id="progress-text" class="muted">Initializing...</div>
+      </div>
+
+      <div id="result-box" class="hidden"></div>
+      <pre id="log-output" class="log-box hidden"></pre>
+    </section>
+  </main>
+
+  <footer class="footer">
+    Powered by <a href="https://github.com/Botchan-21/portify" target="_blank" rel="noopener">portify</a> • Open-Source MIT • Zero copyrighted assets
+  </footer>
+
+  <script type="module" src="./src/app.js"></script>
+</body>
+</html>

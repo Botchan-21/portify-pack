@@ -1,0 +1,37 @@
+{
+  "schema_version": "1.0",
+  "game_id": "gamemaker-vm-generic",
+  "game_title": "GameMaker VM Game (Android / gmloader-next)",
+  "source_platform": "windows-x64",
+  "target_platform": "android-arm64",
+  "selected_path": "engine-runtime-swap",
+  "shell": {
+    "package_name": "id.portify.gamemaker",
+    "shell_type": "gamemaker-runner",
+    "min_shell_version": "1.0.0",
+    "game_abi_version": null,
+    "requires_native_recomp_so": false
+  },
+  "input": {
+    "label": "Select your original GameMaker VM folder, data.win/game.unx, or archive (.zip, .rar)",
+    "accepted_formats": ["zip", "rar", "folder", "win", "unx", "droid"],
+    "auto_strip_root_folder": true,
+    "case_insensitive_match": true,
+    "must_exist": [],
+    "any_of": ["data.win", "game.unx", "game.droid", "game.ios"],
+    "exclude_globs": ["*.exe", "*.dll", "steam_api*.dll"]
+  },
+  "steps": [
+    { "op": "reject_drm" },
+    { "op": "validate_files" },
+    { "op": "normalize_paths", "fix_backslash": true, "lowercase_paths": false, "strip_crlf_ext": [".ini", ".tsv", ".csv"] },
+    { "op": "emit_manifest", "target_profile": "tier-4gb-mid" },
+    { "op": "pack_zip", "output_name": "gamemaker-portify-pack.zip" }
+  ],
+  "output": {
+    "pack_filename": "gamemaker-portify-pack.zip",
+    "format": "zip",
+    "target_profile": "tier-4gb-mid",
+    "import_hint": "Import gamemaker-portify-pack.zip into your GameMaker runner shell via SAF (or extract into PortMaster gamedata/)."
+  }
+}

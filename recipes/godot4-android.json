@@ -1,0 +1,37 @@
+{
+  "schema_version": "1.0",
+  "game_id": "godot4-generic",
+  "game_title": "Godot 4.x Game (Android Decoupled Shell)",
+  "source_platform": "windows-x64",
+  "target_platform": "android-arm64",
+  "selected_path": "engine-runtime-swap",
+  "shell": {
+    "package_name": "id.portify.godot4game",
+    "shell_type": "godot-decoupled",
+    "min_shell_version": "1.0.0",
+    "game_abi_version": null,
+    "requires_native_recomp_so": false
+  },
+  "input": {
+    "label": "Select your original Godot .pck file, game folder, or archive (.zip, .rar)",
+    "accepted_formats": ["zip", "rar", "folder", "pck"],
+    "auto_strip_root_folder": true,
+    "case_insensitive_match": true,
+    "must_exist": [],
+    "any_of": ["*.pck"],
+    "exclude_globs": ["*.exe", "*.dll", "*.x86_64"]
+  },
+  "steps": [
+    { "op": "reject_drm" },
+    { "op": "validate_files" },
+    { "op": "normalize_paths", "fix_backslash": true, "lowercase_paths": false, "strip_crlf_ext": [".ini", ".cfg"] },
+    { "op": "emit_manifest", "target_profile": "tier-4gb-mid" },
+    { "op": "pack_zip", "output_name": "godot4-portify-pack.zip" }
+  ],
+  "output": {
+    "pack_filename": "godot4-portify-pack.zip",
+    "format": "zip",
+    "target_profile": "tier-4gb-mid",
+    "import_hint": "Open your Godot 4 Android APK shell -> tap 'Import Game Pack' -> choose godot4-portify-pack.zip via SAF."
+  }
+}

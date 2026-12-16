@@ -1,0 +1,36 @@
+{
+  "schema_version": "1.0",
+  "game_id": "n64-rom-normalize",
+  "game_title": "Nintendo 64 ROM Normalizer (.v64/.n64 -> Big-Endian .z64)",
+  "source_platform": "n64",
+  "target_platform": "android-arm64",
+  "selected_path": "static-recomp",
+  "shell": {
+    "package_name": "id.portify.n64port",
+    "shell_type": "static-recomp-sdl3",
+    "min_shell_version": "1.0.0",
+    "game_abi_version": 1,
+    "requires_native_recomp_so": false
+  },
+  "input": {
+    "label": "Select your legally dumped N64 ROM (.z64, .v64, .n64) or archive (.zip, .rar)",
+    "accepted_formats": ["z64", "v64", "n64", "zip", "rar"],
+    "auto_strip_root_folder": true,
+    "case_insensitive_match": true,
+    "must_exist": [],
+    "any_of": ["*.z64", "*.v64", "*.n64"],
+    "exclude_globs": ["*.txt", "*.nfo"]
+  },
+  "steps": [
+    { "op": "validate_files" },
+    { "op": "byteswap_n64" },
+    { "op": "emit_manifest", "target_profile": "tier-4gb-mid" },
+    { "op": "pack_zip", "output_name": "n64-z64-portify-pack.zip" }
+  ],
+  "output": {
+    "pack_filename": "n64-z64-portify-pack.zip",
+    "format": "zip",
+    "target_profile": "tier-4gb-mid",
+    "import_hint": "Import n64-z64-portify-pack.zip (or the normalized .z64 inside) into your N64 Android shell."
+  }
+}

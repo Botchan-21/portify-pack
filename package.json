@@ -1,0 +1,13 @@
+{
+  "name": "portify-pack",
+  "version": "1.0.0",
+  "description": "100% client-side GitHub Pages PWA converter for portify recipegame.json — turns legally owned original game copies (.zip, .rar, folder, ROM/PCK) into shell-ready Game Pack ZIPs directly on Android or PC with zero server uploads.",
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "license": "MIT",
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
